@@ -3,7 +3,220 @@
 <head>
   <meta charset="UTF-8" />
   <title>鯤鵬逍遙跑酷</title>
-  </div>  <style>
+  <style>
+    :root {
+      --deep-sea: #0b1f33;
+      --sky-blue: #7ec8e3;
+      --cloud: #f7fbff;
+      --gold: #d9a441;
+      --ink: #1f2d3d;
+      --paper: #fff8e7;
+      --green: #4f8f70;
+      --danger: #b84646;
+      --purple: #6c5ce7;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background:
+        radial-gradient(circle at top, rgba(255,255,255,0.9), transparent 35%),
+        linear-gradient(to bottom, #74c7e8 0%, #d8f1ff 45%, #0b1f33 100%);
+      color: var(--ink);
+      overflow: hidden;
+    }
+
+    .game-wrap {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    header {
+      background: rgba(11, 31, 51, 0.92);
+      color: white;
+      padding: 14px 24px;
+      border-bottom: 5px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: 3px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 15px;
+    }
+
+    .stat {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 999px;
+      padding: 7px 12px;
+    }
+
+    .stat strong {
+      color: #ffe08a;
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .panel {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 20, 32, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 20px;
+    }
+
+    .card {
+      width: 720px;
+      max-width: 96%;
+      background: var(--paper);
+      border: 4px solid var(--gold);
+      border-radius: 24px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.38);
+      padding: 28px;
+      line-height: 1.75;
+      text-align: center;
+    }
+
+    .card h2 {
+      color: var(--deep-sea);
+      font-size: 34px;
+      margin: 0 0 12px;
+    }
+
+    .card p {
+      font-size: 18px;
+      margin: 10px 0;
+    }
+
+    .hint {
+      background: #f1e0b7;
+      border-left: 6px solid var(--gold);
+      text-align: left;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+
+    button {
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #d9a441, #f1d57c);
+      color: #1e1e1e;
+      font-weight: bold;
+      font-size: 18px;
+      padding: 13px 20px;
+      margin: 8px;
+      cursor: pointer;
+      transition: 0.18s;
+      box-shadow: 0 5px 12px rgba(0,0,0,0.18);
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+
+    .choice-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 10px 0;
+      font-size: 17px;
+    }
+
+    .floating-tip {
+      position: fixed;
+      left: 24px;
+      bottom: 22px;
+      background: rgba(11,31,51,0.82);
+      color: white;
+      border-left: 6px solid var(--gold);
+      padding: 12px 16px;
+      border-radius: 12px;
+      z-index: 3;
+      line-height: 1.6;
+      max-width: 420px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 800px) {
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      header h1 {
+        font-size: 24px;
+      }
+
+      .floating-tip {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        max-width: none;
+        font-size: 14px;
+      }
+
+      .card h2 {
+        font-size: 26px;
+      }
+
+      .card p {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="game-wrap">
+    <header>
+      <h1>鯤鵬逍遙跑酷</h1>
+      <div class="stats">
+        <div class="stat">生命：<strong id="lifeText">3</strong></div>
+        <div class="stat">逍遙值：<strong id="freeText">0</strong></div>
+        <div class="stat">大知值：<strong id="wisdomText">0</strong></div>
+        <div class="stat">無待值：<strong id="wudaiText">0</strong></div>
+        <div class="stat">距離南冥：<strong id="distanceText">0%</strong></div>
+      </div>
+    </header>
+
+    <div class="canvas-box">
+      <canvas id="game"></canvas>
+    </div>
   </div>
 
   <div class="floating-tip" id="tip">
@@ -14,9 +227,7 @@
   <div class="panel" id="startPanel">
     <div class="card">
       <h2>鯤化為鵬，扶搖而上</h2>
-      <p>
-        你將化身大鵬，從北冥出發，穿越雲氣與風暴，飛向南冥天池。
-      </p>
+      <p>你將化身大鵬，從北冥出發，穿越雲氣與風暴，飛向南冥天池。</p>
       <div class="hint">
         <strong>遊戲目標：</strong><br>
         1. 躲避「蜩與學鳩」「斥鴳」「有待鎖鏈」「功名雲牆」等障礙。<br>
@@ -29,7 +240,7 @@
 
   <div class="panel hidden" id="questionPanel">
     <div class="card">
-      <h2 id="questionTitle">哲思考驗</h2>
+      <h2>哲思考驗</h2>
       <p id="questionText"></p>
       <div id="questionChoices"></div>
     </div>
@@ -57,7 +268,6 @@
     const startPanel = document.getElementById("startPanel");
     const questionPanel = document.getElementById("questionPanel");
     const endPanel = document.getElementById("endPanel");
-
     const questionText = document.getElementById("questionText");
     const questionChoices = document.getElementById("questionChoices");
     const endTitle = document.getElementById("endTitle");
@@ -81,7 +291,6 @@
     let paused = false;
     let frame = 0;
     let distance = 0;
-
     const targetDistance = 3600;
 
     const player = {
@@ -105,32 +314,28 @@
 
     const obstacleTypes = [
       {
-        name: "蜩與學鳩的嘲笑",
+        name: "蜩與學鳩",
         icon: "🐦",
         color: "#b84646",
-        damage: 1,
-        text: "小知小見阻礙了鵬的遠行。"
+        damage: 1
       },
       {
-        name: "斥鴳的限制眼光",
+        name: "斥鴳眼光",
         icon: "🪶",
         color: "#a65f2b",
-        damage: 1,
-        text: "斥鴳只見蓬蒿，不知南冥。"
+        damage: 1
       },
       {
         name: "有待鎖鏈",
         icon: "⛓️",
         color: "#6c5ce7",
-        damage: 1,
-        text: "仍依賴外物，就難以真正逍遙。"
+        damage: 1
       },
       {
         name: "功名雲牆",
         icon: "☁️",
-        color: "#555",
-        damage: 1,
-        text: "名聲與功利遮住了自由的天空。"
+        color: "#555555",
+        damage: 1
       }
     ];
 
@@ -202,8 +407,7 @@
           "只要飛得低就一定比較安全",
           "知識越少越容易逍遙"
         ],
-        answer: 0,
-        reward: "大知值 +20"
+        answer: 0
       },
       {
         q: "在〈逍遙遊〉中，鵬鳥飛往南冥主要象徵什麼？",
@@ -212,8 +416,7 @@
           "普通鳥類的生活習性",
           "只是在尋找食物"
         ],
-        answer: 0,
-        reward: "逍遙值 +20"
+        answer: 0
       },
       {
         q: "「有待」的意思比較接近哪一項？",
@@ -222,8 +425,7 @@
           "完全自由自在",
           "沒有任何限制"
         ],
-        answer: 0,
-        reward: "無待值 +20"
+        answer: 0
       },
       {
         q: "莊子說大瓠、樗樹時，想表達什麼觀念？",
@@ -232,8 +434,7 @@
           "大的東西一定沒有用",
           "只有世俗認可才有價值"
         ],
-        answer: 0,
-        reward: "大知值 +15，無待值 +10"
+        answer: 0
       }
     ];
 
@@ -420,7 +621,7 @@
         ctx.fillStyle = o.type.color;
         ctx.globalAlpha = 0.94;
         ctx.beginPath();
-        ctx.roundRect(o.x, o.y, o.w, o.h, 12);
+        roundRect(ctx, o.x, o.y, o.w, o.h, 12);
         ctx.fill();
 
         ctx.font = `${Math.floor(o.w * 0.55)}px serif`;
@@ -430,7 +631,7 @@
 
         ctx.fillStyle = "rgba(255,255,255,0.9)";
         ctx.font = "12px Microsoft JhengHei";
-        ctx.fillText(o.type.name.slice(0, 4), o.x + o.w / 2, o.y + o.h + 12);
+        ctx.fillText(o.type.name, o.x + o.w / 2, o.y + o.h + 12);
         ctx.restore();
 
         o.x -= o.speed;
@@ -457,7 +658,6 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(item.type.icon, item.x + item.w / 2, item.y + item.h / 2 + floatY);
-
         ctx.restore();
 
         item.x -= item.speed;
@@ -601,32 +801,20 @@
         const btn = document.createElement("button");
         btn.className = "choice-btn";
         btn.textContent = choice;
-        btn.onclick = () => answerQuestion(index === q.answer, q.reward);
+        btn.onclick = () => answerQuestion(index === q.answer);
         questionChoices.appendChild(btn);
       });
 
       questionPanel.classList.remove("hidden");
     }
 
-    function answerQuestion(correct, rewardText) {
+    function answerQuestion(correct) {
       questionPanel.classList.add("hidden");
 
       if (correct) {
-        player.free += 10;
-        player.wisdom += 10;
-        player.wudai += 8;
-
-        if (rewardText.includes("大知值 +20")) {
-          player.wisdom += 10;
-        }
-
-        if (rewardText.includes("逍遙值 +20")) {
-          player.free += 10;
-        }
-
-        if (rewardText.includes("無待值 +20")) {
-          player.wudai += 12;
-        }
+        player.free += 15;
+        player.wisdom += 15;
+        player.wudai += 10;
       } else {
         player.free = Math.max(0, player.free - 8);
         player.wisdom = Math.max(0, player.wisdom - 8);
@@ -641,7 +829,6 @@
 
       let title = "";
       let text = "";
-
       const total = player.free + player.wisdom + player.wudai;
 
       if (!success) {
@@ -707,204 +894,21 @@
       requestAnimationFrame(loop);
     }
 
-    if (!CanvasRenderingContext2D.prototype.roundRect) {
-      CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
-        if (w < 2 * r) r = w / 2;
-        if (h < 2 * r) r = h / 2;
-        this.beginPath();
-        this.moveTo(x + r, y);
-        this.arcTo(x + w, y, x + w, y + h, r);
-        this.arcTo(x + w, y + h, x, y + h, r);
-        this.arcTo(x, y + h, x, y, r);
-        this.arcTo(x, y, x + w, y, r);
-        this.closePath();
-        return this;
-      };
+    function roundRect(ctx, x, y, w, h, r) {
+      if (w < 2 * r) r = w / 2;
+      if (h < 2 * r) r = h / 2;
+
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
     }
+
+    drawBackground();
+    updateStats();
   </script>
 </body>
 </html>
-    :root {
-      --deep-sea: #0b1f33;
-      --sky-blue: #7ec8e3;
-      --cloud: #f7fbff;
-      --gold: #d9a441;
-      --ink: #1f2d3d;
-      --paper: #fff8e7;
-      --green: #4f8f70;
-      --danger: #b84646;
-      --purple: #6c5ce7;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
-      background:
-        radial-gradient(circle at top, rgba(255,255,255,0.9), transparent 35%),
-        linear-gradient(to bottom, #74c7e8 0%, #d8f1ff 45%, #0b1f33 100%);
-      color: var(--ink);
-      overflow: hidden;
-    }
-
-    .game-wrap {
-      width: 100vw;
-      height: 100vh;
-      display: grid;
-      grid-template-rows: auto 1fr;
-    }
-
-    header {
-      background: rgba(11, 31, 51, 0.92);
-      color: white;
-      padding: 14px 24px;
-      border-bottom: 5px solid var(--gold);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    header h1 {
-      margin: 0;
-      font-size: 28px;
-      letter-spacing: 3px;
-    }
-
-    .stats {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      font-size: 15px;
-    }
-
-    .stat {
-      background: rgba(255,255,255,0.12);
-      border: 1px solid rgba(255,255,255,0.35);
-      border-radius: 999px;
-      padding: 7px 12px;
-    }
-
-    .stat strong {
-      color: #ffe08a;
-    }
-
-    .canvas-box {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
-
-    canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    .panel {
-      position: fixed;
-      inset: 0;
-      background: rgba(8, 20, 32, 0.72);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 10;
-      padding: 20px;
-    }
-
-    .card {
-      width: 720px;
-      max-width: 96%;
-      background: var(--paper);
-      border: 4px solid var(--gold);
-      border-radius: 24px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.38);
-      padding: 28px;
-      line-height: 1.75;
-      text-align: center;
-    }
-
-    .card h2 {
-      color: var(--deep-sea);
-      font-size: 34px;
-      margin: 0 0 12px;
-    }
-
-    .card p {
-      font-size: 18px;
-      margin: 10px 0;
-    }
-
-    .hint {
-      background: #f1e0b7;
-      border-left: 6px solid var(--gold);
-      text-align: left;
-      padding: 12px 16px;
-      border-radius: 12px;
-      margin: 16px 0;
-    }
-
-    button {
-      border: none;
-      border-radius: 14px;
-      background: linear-gradient(90deg, #d9a441, #f1d57c);
-      color: #1e1e1e;
-      font-weight: bold;
-      font-size: 18px;
-      padding: 13px 20px;
-      margin: 8px;
-      cursor: pointer;
-      transition: 0.18s;
-      box-shadow: 0 5px 12px rgba(0,0,0,0.18);
-    }
-
-    button:hover {
-      transform: translateY(-2px);
-      filter: brightness(1.05);
-    }
-
-    .choice-btn {
-      display: block;
-      width: 100%;
-      text-align: left;
-      margin: 10px 0;
-      font-size: 17px;
-    }
-
-    .floating-tip {
-      position: fixed;
-      left: 24px;
-      bottom: 22px;
-      background: rgba(11,31,51,0.82);
-      color: white;
-      border-left: 6px solid var(--gold);
-      padding: 12px 16px;
-      border-radius: 12px;
-      z-index: 3;
-      line-height: 1.6;
-      max-width: 420px;
-    }
-
-    .hidden {
-      display: none;
-    }
-  </style>
-</head>
-<body>
-  <div class="game-wrap">
-    <header>
-      <h1>鯤鵬逍遙跑酷</h1>
-      <div class="stats">
-        <div class="stat">生命：<strong id="lifeText">3</strong></div>
-        <div class="stat">逍遙值：<strong id="freeText">0</strong></div>
-        <div class="stat">大知值：<strong id="wisdomText">0</strong></div>
-        <div class="stat">無待值：<strong id="wudaiText">0</strong></div>
-        <div class="stat">距離南冥：<strong id="distanceText">0%</strong></div>
-      </div>
-    </header>
-
-    <div class="canvas-box">
-      <canvas id="game"></canvas>
