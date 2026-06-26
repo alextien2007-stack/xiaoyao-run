@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>鯤鵬逍遙跑酷</title>
+  </div>  <style>
+  </div>
+
+  <div class="floating-tip" id="tip">
+    操作：按 <strong>空白鍵</strong> 或 <strong>↑</strong> 上升，按 <strong>↓</strong> 下沉。<br>
+    收集羽毛、扶搖風、大知碎片、無待之光，躲開小知小見的障礙。
+  </div>
+
+  <div class="panel" id="startPanel">
+    <div class="card">
+      <h2>鯤化為鵬，扶搖而上</h2>
+      <p>
+        你將化身大鵬，從北冥出發，穿越雲氣與風暴，飛向南冥天池。
+      </p>
+      <div class="hint">
+        <strong>遊戲目標：</strong><br>
+        1. 躲避「蜩與學鳩」「斥鴳」「有待鎖鏈」「功名雲牆」等障礙。<br>
+        2. 收集「逍遙羽毛」「扶搖風」「大知碎片」「無待之光」。<br>
+        3. 抵達南冥後，依照數值獲得不同結局。
+      </div>
+      <button onclick="startGame()">開始逍遙之旅</button>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="questionPanel">
+    <div class="card">
+      <h2 id="questionTitle">哲思考驗</h2>
+      <p id="questionText"></p>
+      <div id="questionChoices"></div>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="endPanel">
+    <div class="card">
+      <h2 id="endTitle"></h2>
+      <p id="endText"></p>
+      <div class="hint" id="endStats"></div>
+      <button onclick="restartGame()">重新開始</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const lifeText = document.getElementById("lifeText");
+    const freeText = document.getElementById("freeText");
+    const wisdomText = document.getElementById("wisdomText");
+    const wudaiText = document.getElementById("wudaiText");
+    const distanceText = document.getElementById("distanceText");
+
+    const startPanel = document.getElementById("startPanel");
+    const questionPanel = document.getElementById("questionPanel");
+    const endPanel = document.getElementById("endPanel");
+
+    const questionText = document.getElementById("questionText");
+    const questionChoices = document.getElementById("questionChoices");
+    const endTitle = document.getElementById("endTitle");
+    const endText = document.getElementById("endText");
+    const endStats = document.getElementById("endStats");
+
+    let W = window.innerWidth;
+    let H = window.innerHeight - 72;
+
+    canvas.width = W;
+    canvas.height = H;
+
+    window.addEventListener("resize", () => {
+      W = window.innerWidth;
+      H = window.innerHeight - 72;
+      canvas.width = W;
+      canvas.height = H;
+    });
+
+    let gameRunning = false;
+    let paused = false;
+    let frame = 0;
+    let distance = 0;
+
+    const targetDistance = 3600;
+
+    const player = {
+      x: 150,
+      y: H / 2,
+      w: 72,
+      h: 46,
+      vy: 0,
+      life: 3,
+      free: 0,
+      wisdom: 0,
+      wudai: 0,
+      invincible: 0
+    };
+
+    let keys = {};
+    let obstacles = [];
+    let items = [];
+    let clouds = [];
+    let particles = [];
+
+    const obstacleTypes = [
+      {
+        name: "蜩與學鳩的嘲笑",
+        icon: "🐦",
+        color: "#b84646",
+        damage: 1,
+        text: "小知小見阻礙了鵬的遠行。"
+      },
+      {
+        name: "斥鴳的限制眼光",
+        icon: "🪶",
+        color: "#a65f2b",
+        damage: 1,
+        text: "斥鴳只見蓬蒿，不知南冥。"
+      },
+      {
+        name: "有待鎖鏈",
+        icon: "⛓️",
+        color: "#6c5ce7",
+        damage: 1,
+        text: "仍依賴外物，就難以真正逍遙。"
+      },
+      {
+        name: "功名雲牆",
+        icon: "☁️",
+        color: "#555",
+        damage: 1,
+        text: "名聲與功利遮住了自由的天空。"
+      }
+    ];
+
+    const itemTypes = [
+      {
+        name: "逍遙羽毛",
+        icon: "🪶",
+        color: "#d9a441",
+        effect: () => {
+          player.free += 10;
+        }
+      },
+      {
+        name: "扶搖風",
+        icon: "🌪️",
+        color: "#7ec8e3",
+        effect: () => {
+          player.free += 6;
+          distance += 80;
+        }
+      },
+      {
+        name: "大知碎片",
+        icon: "✨",
+        color: "#4f8f70",
+        effect: () => {
+          player.wisdom += 12;
+        }
+      },
+      {
+        name: "無待之光",
+        icon: "🌟",
+        color: "#f5e663",
+        effect: () => {
+          player.wudai += 12;
+        }
+      },
+      {
+        name: "大瓠",
+        icon: "🍈",
+        color: "#58b368",
+        effect: () => {
+          player.free += 5;
+          player.wisdom += 5;
+        }
+      },
+      {
+        name: "樗樹種子",
+        icon: "🌳",
+        color: "#2f8f46",
+        effect: () => {
+          player.wisdom += 5;
+          player.wudai += 5;
+        }
+      },
+      {
+        name: "哲思卷軸",
+        icon: "📜",
+        color: "#fff1b8",
+        question: true
+      }
+    ];
+
+    const questions = [
+      {
+        q: "「小知不及大知」比較接近哪一種意思？",
+        choices: [
+          "眼界狹小的人，難以理解宏大的境界",
+          "只要飛得低就一定比較安全",
+          "知識越少越容易逍遙"
+        ],
+        answer: 0,
+        reward: "大知值 +20"
+      },
+      {
+        q: "在〈逍遙遊〉中，鵬鳥飛往南冥主要象徵什麼？",
+        choices: [
+          "開闊高遠的生命境界",
+          "普通鳥類的生活習性",
+          "只是在尋找食物"
+        ],
+        answer: 0,
+        reward: "逍遙值 +20"
+      },
+      {
+        q: "「有待」的意思比較接近哪一項？",
+        choices: [
+          "必須依靠外物或條件",
+          "完全自由自在",
+          "沒有任何限制"
+        ],
+        answer: 0,
+        reward: "無待值 +20"
+      },
+      {
+        q: "莊子說大瓠、樗樹時，想表達什麼觀念？",
+        choices: [
+          "看似無用，也可能有更大的用處",
+          "大的東西一定沒有用",
+          "只有世俗認可才有價值"
+        ],
+        answer: 0,
+        reward: "大知值 +15，無待值 +10"
+      }
+    ];
+
+    document.addEventListener("keydown", e => {
+      keys[e.key] = true;
+      if (e.key === " " || e.key === "ArrowUp") {
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener("keyup", e => {
+      keys[e.key] = false;
+    });
+
+    function startGame() {
+      startPanel.classList.add("hidden");
+      gameRunning = true;
+      paused = false;
+      requestAnimationFrame(loop);
+    }
+
+    function restartGame() {
+      player.x = 150;
+      player.y = H / 2;
+      player.vy = 0;
+      player.life = 3;
+      player.free = 0;
+      player.wisdom = 0;
+      player.wudai = 0;
+      player.invincible = 0;
+
+      frame = 0;
+      distance = 0;
+      obstacles = [];
+      items = [];
+      clouds = [];
+      particles = [];
+      keys = {};
+
+      endPanel.classList.add("hidden");
+      gameRunning = true;
+      paused = false;
+      requestAnimationFrame(loop);
+    }
+
+    function updateStats() {
+      lifeText.textContent = player.life;
+      freeText.textContent = player.free;
+      wisdomText.textContent = player.wisdom;
+      wudaiText.textContent = player.wudai;
+
+      const percent = Math.min(100, Math.floor((distance / targetDistance) * 100));
+      distanceText.textContent = percent + "%";
+    }
+
+    function spawnCloud() {
+      clouds.push({
+        x: W + 80,
+        y: Math.random() * H * 0.65 + 30,
+        size: Math.random() * 45 + 35,
+        speed: Math.random() * 1.4 + 0.6,
+        alpha: Math.random() * 0.35 + 0.25
+      });
+    }
+
+    function spawnObstacle() {
+      const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+      const size = Math.random() * 18 + 44;
+
+      obstacles.push({
+        x: W + 80,
+        y: Math.random() * (H - 140) + 70,
+        w: size,
+        h: size,
+        speed: Math.random() * 2.2 + 4.6,
+        type
+      });
+    }
+
+    function spawnItem() {
+      const type = itemTypes[Math.floor(Math.random() * itemTypes.length)];
+      const size = type.question ? 46 : 38;
+
+      items.push({
+        x: W + 80,
+        y: Math.random() * (H - 130) + 65,
+        w: size,
+        h: size,
+        speed: Math.random() * 1.8 + 3.8,
+        type,
+        t: 0
+      });
+    }
+
+    function drawBackground() {
+      const gradient = ctx.createLinearGradient(0, 0, 0, H);
+      gradient.addColorStop(0, "#89d8f7");
+      gradient.addColorStop(0.5, "#eaf8ff");
+      gradient.addColorStop(1, "#12314f");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.beginPath();
+      ctx.arc(W * 0.82, 88, 48, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.font = "bold 80px Microsoft JhengHei";
+      ctx.fillText("北冥", 60, H - 80);
+      ctx.fillText("南冥", W - 230, 120);
+    }
+
+    function drawClouds() {
+      clouds.forEach(c => {
+        ctx.save();
+        ctx.globalAlpha = c.alpha;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.size * 0.55, 0, Math.PI * 2);
+        ctx.arc(c.x + c.size * 0.45, c.y + 5, c.size * 0.45, 0, Math.PI * 2);
+        ctx.arc(c.x - c.size * 0.45, c.y + 8, c.size * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        c.x -= c.speed;
+      });
+
+      clouds = clouds.filter(c => c.x > -160);
+    }
+
+    function drawPlayer() {
+      ctx.save();
+
+      if (player.invincible > 0 && frame % 8 < 4) {
+        ctx.globalAlpha = 0.45;
+      }
+
+      ctx.translate(player.x, player.y);
+
+      ctx.fillStyle = "#14324a";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, player.w / 2, player.h / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#1f5f99";
+      ctx.beginPath();
+      ctx.moveTo(-10, -5);
+      ctx.quadraticCurveTo(-70, -45 + Math.sin(frame / 8) * 10, -95, 5);
+      ctx.quadraticCurveTo(-55, 10, -10, 8);
+      ctx.fill();
+
+      ctx.fillStyle = "#2e86c1";
+      ctx.beginPath();
+      ctx.moveTo(-5, 8);
+      ctx.quadraticCurveTo(-70, 50 - Math.sin(frame / 8) * 10, -95, 12);
+      ctx.quadraticCurveTo(-50, 8, -5, 0);
+      ctx.fill();
+
+      ctx.fillStyle = "#f4d35e";
+      ctx.beginPath();
+      ctx.moveTo(35, -3);
+      ctx.lineTo(60, 6);
+      ctx.lineTo(35, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "white";
+      ctx.beginPath();
+      ctx.arc(20, -8, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#111";
+      ctx.beginPath();
+      ctx.arc(22, -8, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawObstacles() {
+      obstacles.forEach(o => {
+        ctx.save();
+        ctx.fillStyle = o.type.color;
+        ctx.globalAlpha = 0.94;
+        ctx.beginPath();
+        ctx.roundRect(o.x, o.y, o.w, o.h, 12);
+        ctx.fill();
+
+        ctx.font = `${Math.floor(o.w * 0.55)}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(o.type.icon, o.x + o.w / 2, o.y + o.h / 2 - 2);
+
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.font = "12px Microsoft JhengHei";
+        ctx.fillText(o.type.name.slice(0, 4), o.x + o.w / 2, o.y + o.h + 12);
+        ctx.restore();
+
+        o.x -= o.speed;
+      });
+
+      obstacles = obstacles.filter(o => o.x > -100);
+    }
+
+    function drawItems() {
+      items.forEach(item => {
+        item.t += 0.08;
+        const floatY = Math.sin(item.t) * 8;
+
+        ctx.save();
+        ctx.shadowColor = item.type.color;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = item.type.color;
+        ctx.beginPath();
+        ctx.arc(item.x + item.w / 2, item.y + item.h / 2 + floatY, item.w / 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.font = `${Math.floor(item.w * 0.58)}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.type.icon, item.x + item.w / 2, item.y + item.h / 2 + floatY);
+
+        ctx.restore();
+
+        item.x -= item.speed;
+      });
+
+      items = items.filter(item => item.x > -80);
+    }
+
+    function drawProgressLine() {
+      const percent = Math.min(1, distance / targetDistance);
+      const barW = W * 0.5;
+      const x = W * 0.25;
+      const y = 22;
+
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.fillRect(x, y, barW, 10);
+
+      ctx.fillStyle = "#d9a441";
+      ctx.fillRect(x, y, barW * percent, 10);
+
+      ctx.fillStyle = "#0b1f33";
+      ctx.font = "14px Microsoft JhengHei";
+      ctx.textAlign = "center";
+      ctx.fillText("飛向南冥", x + barW / 2, y + 30);
+    }
+
+    function rectHit(a, b) {
+      return (
+        a.x - a.w / 2 < b.x + b.w &&
+        a.x + a.w / 2 > b.x &&
+        a.y - a.h / 2 < b.y + b.h &&
+        a.y + a.h / 2 > b.y
+      );
+    }
+
+    function handleCollisions() {
+      const pRect = {
+        x: player.x,
+        y: player.y,
+        w: player.w,
+        h: player.h
+      };
+
+      obstacles.forEach((o, index) => {
+        if (rectHit(pRect, o) && player.invincible <= 0) {
+          player.life -= o.type.damage;
+          player.free = Math.max(0, player.free - 5);
+          player.wisdom = Math.max(0, player.wisdom - 3);
+          player.invincible = 80;
+
+          createParticles(player.x, player.y, "#b84646");
+          obstacles.splice(index, 1);
+
+          if (player.life <= 0) {
+            endGame(false);
+          }
+        }
+      });
+
+      items.forEach((item, index) => {
+        if (rectHit(pRect, item)) {
+          if (item.type.question) {
+            items.splice(index, 1);
+            openQuestion();
+          } else {
+            item.type.effect();
+            createParticles(item.x, item.y, item.type.color);
+            items.splice(index, 1);
+          }
+        }
+      });
+    }
+
+    function createParticles(x, y, color) {
+      for (let i = 0; i < 14; i++) {
+        particles.push({
+          x,
+          y,
+          vx: Math.random() * 5 - 2.5,
+          vy: Math.random() * 5 - 2.5,
+          life: 35,
+          color
+        });
+      }
+    }
+
+    function drawParticles() {
+      particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = p.life / 35;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+      });
+
+      particles = particles.filter(p => p.life > 0);
+    }
+
+    function updatePlayer() {
+      if (keys[" "] || keys["ArrowUp"] || keys["w"] || keys["W"]) {
+        player.vy -= 0.55;
+      }
+
+      if (keys["ArrowDown"] || keys["s"] || keys["S"]) {
+        player.vy += 0.55;
+      }
+
+      player.vy += 0.18;
+      player.vy *= 0.94;
+      player.y += player.vy;
+
+      if (player.y < 35) {
+        player.y = 35;
+        player.vy = 0;
+      }
+
+      if (player.y > H - 45) {
+        player.y = H - 45;
+        player.vy = 0;
+      }
+
+      if (player.invincible > 0) {
+        player.invincible--;
+      }
+    }
+
+    function openQuestion() {
+      paused = true;
+      const q = questions[Math.floor(Math.random() * questions.length)];
+
+      questionText.textContent = q.q;
+      questionChoices.innerHTML = "";
+
+      q.choices.forEach((choice, index) => {
+        const btn = document.createElement("button");
+        btn.className = "choice-btn";
+        btn.textContent = choice;
+        btn.onclick = () => answerQuestion(index === q.answer, q.reward);
+        questionChoices.appendChild(btn);
+      });
+
+      questionPanel.classList.remove("hidden");
+    }
+
+    function answerQuestion(correct, rewardText) {
+      questionPanel.classList.add("hidden");
+
+      if (correct) {
+        player.free += 10;
+        player.wisdom += 10;
+        player.wudai += 8;
+
+        if (rewardText.includes("大知值 +20")) {
+          player.wisdom += 10;
+        }
+
+        if (rewardText.includes("逍遙值 +20")) {
+          player.free += 10;
+        }
+
+        if (rewardText.includes("無待值 +20")) {
+          player.wudai += 12;
+        }
+      } else {
+        player.free = Math.max(0, player.free - 8);
+        player.wisdom = Math.max(0, player.wisdom - 8);
+      }
+
+      paused = false;
+    }
+
+    function endGame(success) {
+      gameRunning = false;
+      paused = true;
+
+      let title = "";
+      let text = "";
+
+      const total = player.free + player.wisdom + player.wudai;
+
+      if (!success) {
+        title = "結局：蓬蒿之間";
+        text = "你被小知小見與有待鎖鏈困住，尚未抵達南冥。請重新挑戰，累積更高的逍遙值、大知值與無待值。";
+      } else if (player.free >= 120 && player.wisdom >= 90 && player.wudai >= 80) {
+        title = "最高結局：逍遙無待者";
+        text = "你超越小大之限，不困於功名，不拘於世俗用途，終於抵達無待逍遙的境界。";
+      } else if (player.wudai >= 80) {
+        title = "結局：無待行者";
+        text = "你已懂得不一味依靠外物，能在天地變化中尋找自由。";
+      } else if (player.wisdom >= 90) {
+        title = "結局：大知旅人";
+        text = "你看見了小知與大知的差別，也理解看似無用之物可能有大用。";
+      } else if (player.free >= 120) {
+        title = "結局：扶搖旅人";
+        text = "你成功乘風而上，抵達南冥，但距離真正的無待逍遙還有一步。";
+      } else {
+        title = "結局：初入逍遙";
+        text = "你抵達南冥，但仍需要繼續理解小大之辨、有待無待與有用無用。";
+      }
+
+      endTitle.textContent = title;
+      endText.textContent = text;
+      endStats.innerHTML = `
+        逍遙值：${player.free}<br>
+        大知值：${player.wisdom}<br>
+        無待值：${player.wudai}<br>
+        總分：${total}
+      `;
+
+      endPanel.classList.remove("hidden");
+    }
+
+    function loop() {
+      if (!gameRunning) return;
+
+      if (!paused) {
+        frame++;
+        distance += 1.45;
+
+        if (frame % 55 === 0) spawnCloud();
+        if (frame % 85 === 0) spawnObstacle();
+        if (frame % 70 === 0) spawnItem();
+
+        updatePlayer();
+        handleCollisions();
+
+        if (distance >= targetDistance) {
+          endGame(true);
+        }
+      }
+
+      drawBackground();
+      drawClouds();
+      drawProgressLine();
+      drawItems();
+      drawObstacles();
+      drawPlayer();
+      drawParticles();
+      updateStats();
+
+      requestAnimationFrame(loop);
+    }
+
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+        if (w < 2 * r) r = w / 2;
+        if (h < 2 * r) r = h / 2;
+        this.beginPath();
+        this.moveTo(x + r, y);
+        this.arcTo(x + w, y, x + w, y + h, r);
+        this.arcTo(x + w, y + h, x, y + h, r);
+        this.arcTo(x, y + h, x, y, r);
+        this.arcTo(x, y, x + w, y, r);
+        this.closePath();
+        return this;
+      };
+    }
+  </script>
+</body>
+</html>
+    :root {
+      --deep-sea: #0b1f33;
+      --sky-blue: #7ec8e3;
+      --cloud: #f7fbff;
+      --gold: #d9a441;
+      --ink: #1f2d3d;
+      --paper: #fff8e7;
+      --green: #4f8f70;
+      --danger: #b84646;
+      --purple: #6c5ce7;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background:
+        radial-gradient(circle at top, rgba(255,255,255,0.9), transparent 35%),
+        linear-gradient(to bottom, #74c7e8 0%, #d8f1ff 45%, #0b1f33 100%);
+      color: var(--ink);
+      overflow: hidden;
+    }
+
+    .game-wrap {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    header {
+      background: rgba(11, 31, 51, 0.92);
+      color: white;
+      padding: 14px 24px;
+      border-bottom: 5px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: 3px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 15px;
+    }
+
+    .stat {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 999px;
+      padding: 7px 12px;
+    }
+
+    .stat strong {
+      color: #ffe08a;
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .panel {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 20, 32, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 20px;
+    }
+
+    .card {
+      width: 720px;
+      max-width: 96%;
+      background: var(--paper);
+      border: 4px solid var(--gold);
+      border-radius: 24px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.38);
+      padding: 28px;
+      line-height: 1.75;
+      text-align: center;
+    }
+
+    .card h2 {
+      color: var(--deep-sea);
+      font-size: 34px;
+      margin: 0 0 12px;
+    }
+
+    .card p {
+      font-size: 18px;
+      margin: 10px 0;
+    }
+
+    .hint {
+      background: #f1e0b7;
+      border-left: 6px solid var(--gold);
+      text-align: left;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+
+    button {
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #d9a441, #f1d57c);
+      color: #1e1e1e;
+      font-weight: bold;
+      font-size: 18px;
+      padding: 13px 20px;
+      margin: 8px;
+      cursor: pointer;
+      transition: 0.18s;
+      box-shadow: 0 5px 12px rgba(0,0,0,0.18);
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+
+    .choice-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 10px 0;
+      font-size: 17px;
+    }
+
+    .floating-tip {
+      position: fixed;
+      left: 24px;
+      bottom: 22px;
+      background: rgba(11,31,51,0.82);
+      color: white;
+      border-left: 6px solid var(--gold);
+      padding: 12px 16px;
+      border-radius: 12px;
+      z-index: 3;
+      line-height: 1.6;
+      max-width: 420px;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrap">
+    <header>
+      <h1>鯤鵬逍遙跑酷</h1>
+      <div class="stats">
+        <div class="stat">生命：<strong id="lifeText">3</strong></div>
+        <div class="stat">逍遙值：<strong id="freeText">0</strong></div>
+        <div class="stat">大知值：<strong id="wisdomText">0</strong></div>
+        <div class="stat">無待值：<strong id="wudaiText">0</strong></div>
+        <div class="stat">距離南冥：<strong id="distanceText">0%</strong></div>
+      </div>
+    </header>
+
+    <div class="canvas-box">
+      <canvas id="game"></canvas>
